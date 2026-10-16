@@ -42,7 +42,7 @@ function query(params) {
 
 const result = (data) => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
 
-const server = new McpServer({ name: "gd-ai-bridge", version: "0.2.0" });
+const server = new McpServer({ name: "gd-ai-bridge", version: "0.2.1" });
 
 function tool(name, description, inputSchema, run) {
   server.registerTool(name, { description, inputSchema }, async (args) => {
@@ -122,6 +122,14 @@ tool(
     "the editor is used. Without this, offline mode uses your most recently created level.",
   { name: z.string() },
   (a) => callOffline("POST", "/levels/open", a),
+);
+
+tool(
+  "gd_export_level",
+  "Save the level open in offline mode as a .gdlvl file (default: on the Desktop), which the user can import " +
+    "in Geometry Dash 2.209+ even while the game is running. Offline only (game closed).",
+  { path: z.string().optional().describe("Full file path; default Desktop\\<level name>.gdlvl") },
+  (a) => callOffline("POST", "/levels/export", a),
 );
 
 tool(

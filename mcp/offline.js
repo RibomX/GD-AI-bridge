@@ -371,6 +371,29 @@ function createLevel(name) {
 
 const openLevelInfo = (lvl) => ({ level_name: lvl.name, object_count: lvl.objects.length });
 
+// GD 2.209+ can import a single level from a .gdlvl file: the level's plist dict,
+// gzipped and url-safe base64 encoded (no XOR, unlike the save file).
+function exportLevel(body) {
+  const lvl = level();
+  const { levels } = load();
+  const entry = levels.find((l) => l.name === lvl.name);
+  if (!entry) throw new Error(`Level "${lvl.name}" no longer exists in the save file`);
+
+  // Same keys as GD's own export: drop online/stats data, keep the level and its settings.
+  const keep = new Set(["kCEK", "k2", "k4", "k101", "k13", "k21", "k80", "k156", "k50", "k48", "kI1", "kI2", "kI3", "kI6"]);
+  const dict = { tag: "dict", attrs: "", children: [] };
+  for (const [k, v] of dictEntries(entry.dict)) {
+    if (keep.has(k)) dict.children.push({ tag: "k", attrs: "", children: [{ text: k }] }, structuredClone(v));
+  }
+  dictSetString(dict, "k4", encodeLevelString(levelString(lvl)));
+  const xml = `<?xml version="1.0"?><plist version="1.0" gjver="2.0">${serializeXml(dict)}</plist>`;
+
+  const safeName = lvl.name.replace(/[<>:"/\\|?*]+/g, "_").trim() || "level";
+  const file = body.path ?? path.join(process.env.USERPROFILE ?? ".", "Desktop", `${safeName}.gdlvl`);
+  fs.writeFileSync(file, zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"));
+  return { exported: lvl.name, file, how_to_import: "In Geometry Dash 2.209+: Create -> import the .gdlvl file" };
+}
+
 // --- routes, mirroring the mod's HTTP API ---
 
 const NEEDS_GAME = "This needs Geometry Dash running with the level open in the editor (offline mode can't play the level).";
@@ -389,6 +412,7 @@ export function request(method, route, body = {}) {
     case "GET /levels": return listLevels();
     case "POST /levels/open": return { opened: true, ...openLevelInfo(openLevel(body.name)) };
     case "POST /levels/create": return createLevel(body.name);
+    case "POST /levels/export": return exportLevel(body);
 
     case "GET /objects": {
       const lvl = level();

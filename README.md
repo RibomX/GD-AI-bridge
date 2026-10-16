@@ -6,10 +6,15 @@ Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and 
 Supports Geometry Dash 2.2081 on Windows, Geode 5.10.1+.
 
 > [!WARNING]
-> **Not compatible with Geometry Dash 2.209 yet.** The 2.209 update (15 October 2026) changed the game's internals, and Geode doesn't fully support 2.209 yet.
-> Using this mod on 2.209 can crash the game or damage the level the AI is working on, and offline mode isn't verified for 2.209 saves yet.
-> **Please remove `ribomdev.gd-ai-bridge.geode` from your `geode/mods` folder until v0.2.1** (on 2.209 the Geode button in the main menu is hidden, so delete or move the file instead of disabling it in-game).
-> A fixed version will follow as soon as Geode supports 2.209.
+> **On Geometry Dash 2.209, use it without the mod for now.** The 2.209 update (15 October 2026) changed the game's internals, and Geode doesn't fully support 2.209 yet.
+> Running the mod on 2.209 can crash the game or damage the level the AI is working on.
+> **Please remove `ribomdev.gd-ai-bridge.geode` from your `geode/mods` folder** (on 2.209 the Geode button in the main menu is hidden, so delete or move the file instead of disabling it in-game).
+>
+> **What still works on 2.209, without the mod or Geode** (just the AI connection from [step 2](#2-connect-your-ai)):
+> - **Offline mode** – close the game and the AI creates and edits levels directly in your save file (tested on 2.209)
+> - **Level files** – the AI saves a level as a `.gdlvl` file on your Desktop, and you import it in game with 2.209's *Import* button – even while the game is running
+>
+> Live editing and AI playtests come back with a mod update as soon as Geode supports 2.209.
 
 ## What's new in v0.2.0
 
@@ -30,6 +35,7 @@ Coming from v0.1.0? See [Updating](#updating-from-an-older-version).
 - **Know the physics** – jump heights and lengths per speed, pads, orbs and ship, measured in-game
 - **Work in the background** – the game keeps running while minimized in the editor
 - **Work with the game closed** – list, create and edit your local levels directly in the save file
+- **Make level files** – save a level as a `.gdlvl` file to import in Geometry Dash 2.209+
 
 Everything the AI does is a normal editor action, so Ctrl+Z works as usual.
 
@@ -209,7 +215,7 @@ Objects brought back by undo get new uids, so fetch them again before referring 
 `/test` plays the level with the given inputs (a press without `release` is a tap) and answers when the run ends:
 `result` (`passed` / `died` / `stopped` / `timeout`), position, `progress_percent`, `objects_near_death` and the player `path`.
 
-Offline mode lives in the MCP adapter ([`mcp/offline.js`](mcp/offline.js)), not in the mod: with the game closed it serves the same routes from the save file, plus `GET /levels`, `POST /levels/open` and `POST /levels/create`.
+Offline mode lives in the MCP adapter ([`mcp/offline.js`](mcp/offline.js)), not in the mod: with the game closed it serves the same routes from the save file, plus `GET /levels`, `POST /levels/open`, `POST /levels/create` and `POST /levels/export` (writes a `.gdlvl` file: the level's plist dict, gzipped and url-safe base64, as exported by GD 2.209).
 
 Example:
 
