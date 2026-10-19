@@ -6,15 +6,25 @@ Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and 
 Supports Geometry Dash 2.2081 on Windows, Geode 5.10.1+.
 
 > [!WARNING]
-> **On Geometry Dash 2.209, use it without the mod for now.** The 2.209 update (15 October 2026) changed the game's internals, and Geode doesn't fully support 2.209 yet.
-> Running the mod on 2.209 can crash the game or damage the level the AI is working on.
-> **Please remove `ribomdev.gd-ai-bridge.geode` from your `geode/mods` folder** (on 2.209 the Geode button in the main menu is hidden, so delete or move the file instead of disabling it in-game).
+> **On Geometry Dash 2.209 / 2.2091, use it without the mod for now.** The 2.209 update (15 October 2026) changed the game's internals, and Geode doesn't support it yet (support is in development as Geode v6).
+> Running the mod on 2.209+ can crash the game or damage the level the AI is working on.
+> **Please remove `ribomdev.gd-ai-bridge.geode` from your `geode/mods` folder** (on 2.209+ the Geode button in the main menu is hidden, so delete or move the file instead of disabling it in-game).
 >
-> **What still works on 2.209, without the mod or Geode** (just the AI connection from [step 2](#2-connect-your-ai)):
+> **What still works on 2.209+, without the mod or Geode** (just the AI connection from [step 2](#2-connect-your-ai)):
 > - **Offline mode** – close the game and the AI creates and edits levels directly in your save file (tested on 2.209)
-> - **Level files** – the AI saves a level as a `.gdlvl` file on your Desktop, and you import it in game with 2.209's *Import* button – even while the game is running
+> - **Level files** – the AI saves a level as a `.gdlvl` file on your Desktop, and you import it in game with the *Import* button – even while the game is running
 >
-> Live editing and AI playtests come back with a mod update as soon as Geode supports 2.209.
+> Live editing and AI playtests come back with a mod update as soon as Geode supports 2.209+.
+
+### What to do, depending on your Geometry Dash version
+
+Steam updates the game automatically, so most players are on 2.209 or newer (check the version in the bottom corner of the main menu settings, or just assume 2.209+).
+
+| | Geometry Dash 2.209 / 2.2091 (most players) | Geometry Dash 2.2081 (not updated) |
+| --- | --- | --- |
+| **New here** | Skip [step 1](#1-install-the-mod) (no mod, no Geode needed). Install Node.js and do [step 2](#2-connect-your-ai). | Do steps 1 and 2 – everything works. |
+| **Already using GD AI Bridge** | Remove the mod file from `geode/mods`, then fully restart your AI app – it picks up the new adapter by itself. Your AI config stays the same. | Nothing to change. |
+| **What the AI can do** | Build with the game closed (offline mode), or save `.gdlvl` files you import. No live editing or playtests yet. | Everything: live editing, playtests, offline mode, level files. |
 
 ## What's new in v0.2.0
 
