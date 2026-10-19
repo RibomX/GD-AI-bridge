@@ -26,6 +26,14 @@ Steam updates the game automatically, so most players are on 2.209 or newer (che
 | **Already using GD AI Bridge** | Remove the mod file from `geode/mods`, then fully restart your AI app – it picks up the new adapter by itself. Your AI config stays the same. | Nothing to change. |
 | **What the AI can do** | Build with the game closed (offline mode), or save `.gdlvl` files you import. No live editing or playtests yet. | Everything: live editing, playtests, offline mode, level files. |
 
+## What's new in the AI adapter 0.2.1
+
+The mod is still v0.2.0 – only the AI connection was updated, and you get it automatically (`npx` always downloads the newest adapter; just restart your AI app).
+
+- **Level files** – the AI can save the level it built as a `.gdlvl` file on your Desktop, and you import it in Geometry Dash 2.209+ with the *Import* button – even while the game is running
+- **Works on Geometry Dash 2.209 / 2.2091 without the mod** – offline mode (the AI builds while the game is closed) is tested on 2.209 saves, so you can keep using AI while Geode support for 2.209 is on its way
+- **Guide for the new GD version** – see [what to do, depending on your Geometry Dash version](#what-to-do-depending-on-your-geometry-dash-version)
+
 ## What's new in v0.2.0
 
 - **Build much faster** – new tools fill areas, draw lines of objects, copy/repeat sections, move and edit objects in one step instead of placing every block separately
