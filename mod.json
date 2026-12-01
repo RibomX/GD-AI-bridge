@@ -1,11 +1,11 @@
 {
-	"geode": "5.10.1",
+	"geode": "6.0.0",
 	"gd": {
-		"win": "2.2081"
+		"win": "2.2091"
 	},
 	"id": "ribomdev.gd-ai-bridge",
 	"name": "GD AI Bridge",
-	"version": "v0.2.0",
+	"version": "v0.3.0-alpha.1",
 	"developer": "RibomDev",
 	"description": "Lets any AI (via MCP or plain HTTP) read and edit levels in the editor.",
 	"settings": {
