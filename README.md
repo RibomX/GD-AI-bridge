@@ -1,5 +1,14 @@
 # GD AI Bridge
 
+[![Geometry Dash 2.2091](https://img.shields.io/badge/Geometry%20Dash-2.2091-brightgreen?style=for-the-badge)](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.2.5)
+[![Geode v6](https://img.shields.io/badge/Geode-v6-blue?style=for-the-badge)](https://geode-sdk.org)
+[![Latest release](https://img.shields.io/github/v/release/RibomX/GD-AI-bridge?style=for-the-badge&label=latest)](https://github.com/RibomX/GD-AI-bridge/releases/latest)
+
+> [!IMPORTANT]
+> ## v0.2.5 supports the new Geometry Dash 2.2091
+> The mod works again on the latest Geometry Dash (2.2091) with **Geode v6** – live editing, AI playtests and everything else are back.
+> **[Download v0.2.5](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.2.5)** · [How to update](#updating-from-an-older-version)
+
 A Geode mod that lets **any AI** read and edit levels in the Geometry Dash editor.
 Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and watch it happen live in the editor.
 
