@@ -27,6 +27,23 @@ async function call(method, path, body) {
   return data;
 }
 
+// Features that need the running game (chat, screenshot): no offline fallback.
+async function callLive(method, path, body) {
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Geometry Dash isn't running (or the GD AI Bridge mod isn't installed). This needs the game open in the editor.");
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+}
+
 // Level management only makes sense offline; live, the open level is whatever the editor shows.
 async function callOffline(method, path, body) {
   const live = await fetch(BASE + "/status").then(() => true, () => false);
@@ -42,12 +59,13 @@ function query(params) {
 
 const result = (data) => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
 
-const server = new McpServer({ name: "gd-ai-bridge", version: "0.2.1" });
+const server = new McpServer({ name: "gd-ai-bridge", version: "0.3.0" });
 
 function tool(name, description, inputSchema, run) {
   server.registerTool(name, { description, inputSchema }, async (args) => {
     try {
-      return result(await run(args));
+      const out = await run(args);
+      return out?.mcpContent ? { content: out.mcpContent } : result(out);
     } catch (e) {
       return { content: [{ type: "text", text: e.message }], isError: true };
     }
@@ -294,6 +312,76 @@ tool(
   "Start or stop the editor playtest.",
   { action: z.enum(["start", "stop"]) },
   (a) => call("POST", "/playtest", a),
+);
+
+tool(
+  "gd_wait_message",
+  "Listen to the AI chat inside the Geometry Dash editor (the AI button). Waits until the user writes a message " +
+    "there and returns it, with the level name and a few earlier messages. If nothing comes within the timeout it " +
+    "returns message: null - then simply call it again. Workflow when the user asks you to listen to the GD chat: " +
+    "call this, do what the message asks with the other gd_ tools (send short progress with gd_chat_reply final=false " +
+    "on longer jobs), answer with gd_chat_reply, then call gd_wait_message again. Keep looping until the user tells " +
+    "you to stop in the GD chat or here.",
+  { timeout: z.number().optional().describe("Seconds to wait, default 50 (max 300)") },
+  (a) => callLive("GET", "/chat/wait" + query({ timeout: a.timeout ?? 50 })),
+);
+
+tool(
+  "gd_chat_reply",
+  "Answer the user in the AI chat inside the Geometry Dash editor. Write plain text, short and friendly, in the " +
+    "user's language. final=false only updates the 'AI is working' status line (e.g. 'Building the ship part 2/3') " +
+    "without ending your turn; the default final=true posts your answer and marks you as done.",
+  { text: z.string(), final: z.boolean().optional() },
+  (a) => callLive("POST", "/chat/reply", a),
+);
+
+tool(
+  "gd_screenshot",
+  "See the level: a picture of the editor view without the editor buttons. Optionally centered on another x / y " +
+    "(the user's view doesn't move). Returns the image and the visible area in level coordinates.",
+  { x: z.number().optional(), y: z.number().optional() },
+  async (a) => {
+    const data = await callLive("GET", "/screenshot" + query(a));
+    return {
+      mcpContent: [
+        { type: "image", data: data.png_base64, mimeType: "image/png" },
+        { type: "text", text: JSON.stringify({ visible_area: data.visible_area }) },
+      ],
+    };
+  },
+);
+
+tool(
+  "gd_get_level_settings",
+  "Read the level settings: song, start mode and speed, mini/dual/flipped gravity, platformer, background, ground " +
+    "and base colors (background, ground, line, ground2, middleground, middleground2).",
+  {},
+  () => callLive("GET", "/level-settings"),
+);
+
+tool(
+  "gd_set_level_settings",
+  "Change level settings. Only the fields you send change. Colors are '#rrggbb'.",
+  {
+    custom_song_id: z.number().int().optional().describe("Newgrounds song ID (0 = none)"),
+    official_song: z.number().int().optional().describe("Official song index (0 = Stereo Madness, 1 = Back on Track...)"),
+    song_offset: z.number().optional(),
+    start_mode: z.enum(["cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing"]).optional(),
+    start_speed: z.enum(["slow", "normal", "fast", "faster", "fastest"]).optional(),
+    start_mini: z.boolean().optional(),
+    start_dual: z.boolean().optional(),
+    flip_gravity: z.boolean().optional(),
+    platformer: z.boolean().optional(),
+    background: z.number().int().optional().describe("Background texture number (1-59)"),
+    ground: z.number().int().optional().describe("Ground texture number (1-22)"),
+    ground_line: z.number().int().optional().describe("Ground line style (1-3)"),
+    middleground: z.number().int().optional().describe("Middleground texture (0 = none)"),
+    colors: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe("e.g. {\"background\": \"#287dff\", \"ground\": \"#0066ff\", \"line\": \"#ffffff\"}; also color channel numbers \"1\"-\"999\""),
+  },
+  (a) => callLive("POST", "/level-settings", a),
 );
 
 await server.connect(new StdioServerTransport());

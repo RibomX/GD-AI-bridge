@@ -3,6 +3,7 @@
 #include <httplib.h>
 
 #include "Api.hpp"
+#include "Chat.hpp"
 
 #include <Geode/Geode.hpp>
 #include <atomic>
@@ -115,6 +116,48 @@ void startServer(int port) {
             });
             if (polled.status != 200) return send(res, polled);
             if (done) return send(res, *done);
+        }
+    });
+
+    server.Get("/screenshot", [](httplib::Request const& req, httplib::Response& res) {
+        if (!isTrustedRequest(req)) return send(res, ApiResult::error(403, "Forbidden"));
+        matjson::Value input = matjson::Value::object();
+        for (auto const& [key, value] : req.params) input[key] = value;
+        bool moved = false;
+        auto r = runOnMain([&moved, input] {
+            moved = screenshotMove(input);
+            return ApiResult::ok(nullptr);
+        });
+        if (r.status != 200) return send(res, r);
+        // Let the editor redraw the ground and background for the new camera position.
+        if (moved) std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        send(res, runOnMain([input] { return screenshotTake(input); }));
+    });
+
+    // Long poll: wait until the user writes in the in-game chat. While a request waits,
+    // the panel shows the AI as connected.
+    server.Get("/chat/wait", [](httplib::Request const& req, httplib::Response& res) {
+        if (!isTrustedRequest(req)) return send(res, ApiResult::error(403, "Forbidden"));
+        double timeout = 50;
+        if (req.has_param("timeout")) timeout = numFromString<double>(req.get_param_value("timeout")).unwrapOr(50);
+        timeout = std::clamp(timeout, 0.0, 300.0);
+
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<int64_t>(timeout * 1000));
+        while (true) {
+            std::optional<ApiResult> message;
+            auto polled = runOnMain([&message] {
+                message = chat::poll();
+                return ApiResult::ok(nullptr);
+            });
+            if (polled.status != 200) return send(res, polled);
+            if (message) return send(res, *message);
+            if (std::chrono::steady_clock::now() >= deadline) {
+                return send(res, ApiResult::ok(matjson::makeObject({
+                    {"message", nullptr},
+                    {"note", "The user hasn't written anything yet. Call gd_wait_message again to keep listening."},
+                })));
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
     });
 

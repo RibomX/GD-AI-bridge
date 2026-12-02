@@ -1,7 +1,9 @@
 // Editor API endpoints. Every handler runs on the main thread (see Server.cpp).
 #include "Api.hpp"
+#include "Chat.hpp"
 
 #include <Geode/Geode.hpp>
+#include <Geode/utils/base64.hpp>
 #include <unordered_set>
 
 using namespace geode::prelude;
@@ -101,6 +103,7 @@ namespace {
         auto created = lel->createObjectsFromString(str, true, true);
         if (!created || created->count() == 0) return ApiResult::error(400, "No objects were created");
         lel->addToUndoList(UndoObject::createWithArray(created, UndoCommand::Paste), false);
+        chat::countUndoSteps(1);
         refreshEditorUI(lel);
 
         auto uids = matjson::Value::array();
@@ -452,6 +455,7 @@ namespace {
         for (auto obj : objects) arr->addObject(obj);
         // The undo object snapshots the objects' state, so it must exist before the move.
         lel->addToUndoList(UndoObject::createWithTransformObjects(arr, UndoCommand::Transform), false);
+        chat::countUndoSteps(1);
 
         CCPoint offset(num(input, "dx", 0), num(input, "dy", 0));
         for (auto obj : objects) lel->m_editorUI->moveObject(obj, offset);
@@ -497,6 +501,7 @@ namespace {
         ui->deselectAll();
         ui->selectObjects(arr, true);
         ui->onDeleteSelected(nullptr);
+        chat::countUndoSteps(1);
         return createBatch(lel, str);
     }
 
@@ -515,6 +520,7 @@ namespace {
         ui->deselectAll();
         ui->selectObjects(arr, true);
         ui->onDeleteSelected(nullptr);
+        chat::countUndoSteps(1);
         refreshEditorUI(lel);
         return ApiResult::ok(matjson::makeObject({{"deleted", objects.size()}}));
     }
@@ -537,6 +543,7 @@ namespace {
         auto lel = editor();
         if (!lel) return notInEditor();
         lel->m_editorUI->undoLastAction(nullptr);
+        chat::countUndoSteps(-1);
         return ApiResult::ok(matjson::makeObject({{"ok", true}}));
     }
 
@@ -549,6 +556,203 @@ namespace {
         else return ApiResult::error(400, "Send {\"action\": \"start\"} or {\"action\": \"stop\"}");
         return ApiResult::ok(matjson::makeObject({{"ok", true}}));
     }
+
+    // PNG of the level as the editor shows it, without the editor buttons (ui=1 keeps them).
+    // To look at another place, Server.cpp first calls screenshotMove and waits a frame or two,
+    // so the ground and background follow the camera; the view is moved back afterwards.
+    std::optional<CCPoint> g_viewBeforeShot;
+
+    ApiResult screenshot(matjson::Value const& input) {
+        auto lel = editor();
+        if (!lel) return notInEditor();
+        auto winSize = CCDirector::get()->getWinSize();
+        auto layer = lel->m_objectLayer;
+        float zoom = layer->getScale();
+        auto pos = layer->getPosition();
+
+        auto ui = lel->m_editorUI;
+        bool uiVisible = ui->isVisible();
+        if (!flag(input, "ui")) ui->setVisible(false);
+        auto rt = CCRenderTexture::create(static_cast<int>(winSize.width), static_cast<int>(winSize.height));
+        rt->beginWithClear(0, 0, 0, 1);
+        (flag(input, "ui") ? static_cast<CCNode*>(CCScene::get()) : lel)->visit();
+        rt->end();
+        ui->setVisible(uiVisible);
+        if (g_viewBeforeShot) {
+            layer->setPosition(*g_viewBeforeShot);
+            g_viewBeforeShot.reset();
+        }
+
+        auto image = rt->newCCImage(true);
+        auto path = dirs::getTempDir() / "gd-ai-bridge-screenshot.png";
+        bool saved = image && image->saveToFile(path.string().c_str(), false);
+        if (image) image->release();
+        if (!saved) return ApiResult::error(500, "Could not save the screenshot");
+        auto read = file::readBinary(path);
+        if (!read) return ApiResult::error(500, "Could not read the screenshot");
+        auto data = std::move(read).unwrap();
+
+        // Visible area in level coordinates, so the AI can relate the picture to object positions.
+        return ApiResult::ok(matjson::makeObject({
+            {"png_base64", utils::base64::encode(std::span<std::uint8_t const>(data.data(), data.size()), utils::base64::Base64Variant::Normal)},
+            {"visible_area", matjson::makeObject({
+                {"x_min", -pos.x / zoom},
+                {"x_max", (winSize.width - pos.x) / zoom},
+                {"y_min", -pos.y / zoom - GROUND_OFFSET},
+                {"y_max", (winSize.height - pos.y) / zoom - GROUND_OFFSET},
+            })},
+        }));
+    }
+
+    // --- level settings ---
+
+    constexpr std::array<char const*, 8> MODES = {"cube", "ship", "ball", "ufo", "wave", "robot", "spider", "swing"};
+    constexpr std::array<char const*, 5> SPEEDS = {"normal", "slow", "fast", "faster", "fastest"};
+    // Named base color channels.
+    constexpr std::array<std::pair<char const*, int>, 6> COLOR_CHANNELS = {{
+        {"background", 1000}, {"ground", 1001}, {"line", 1002},
+        {"ground2", 1009}, {"middleground", 1013}, {"middleground2", 1014},
+    }};
+
+    std::string hexColor(ccColor3B c) {
+        return fmt::format("#{:02x}{:02x}{:02x}", c.r, c.g, c.b);
+    }
+
+    std::optional<ccColor3B> parseHex(std::string s) {
+        if (s.starts_with("#")) s = s.substr(1);
+        if (s.size() != 6) return std::nullopt;
+        auto v = numFromString<uint32_t>(s, 16);
+        if (!v) return std::nullopt;
+        return ccColor3B{static_cast<GLubyte>(*v >> 16), static_cast<GLubyte>((*v >> 8) & 0xff), static_cast<GLubyte>(*v & 0xff)};
+    }
+
+    int indexOf(auto const& names, std::string const& name) {
+        for (size_t i = 0; i < names.size(); i++) {
+            if (name == names[i]) return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    ApiResult getLevelSettings(matjson::Value const&) {
+        auto lel = editor();
+        if (!lel) return notInEditor();
+        auto s = lel->m_levelSettings;
+        auto level = lel->m_level;
+        auto colors = matjson::Value::object();
+        for (auto [name, id] : COLOR_CHANNELS) {
+            if (auto action = s->m_effectManager->getColorAction(id)) colors[name] = hexColor(action->m_fromColor);
+        }
+        int mode = s->m_startMode, speed = static_cast<int>(s->m_startSpeed);
+        return ApiResult::ok(matjson::makeObject({
+            {"custom_song_id", level->m_songID},
+            {"official_song", level->m_audioTrack},
+            {"song_offset", s->m_songOffset},
+            {"start_mode", mode >= 0 && mode < (int)MODES.size() ? MODES[mode] : "cube"},
+            {"start_speed", speed >= 0 && speed < (int)SPEEDS.size() ? SPEEDS[speed] : "normal"},
+            {"start_mini", s->m_startMini},
+            {"start_dual", s->m_startDual},
+            {"flip_gravity", s->m_isFlipped},
+            {"platformer", s->m_platformerMode},
+            {"background", s->m_backgroundIndex},
+            {"ground", s->m_groundIndex},
+            {"ground_line", s->m_groundLineIndex},
+            {"middleground", s->m_middleGroundIndex},
+            {"colors", colors},
+        }));
+    }
+
+    ApiResult setLevelSettings(matjson::Value const& input) {
+        auto lel = editor();
+        if (auto check = checkEditable(lel); check.status != 200) return check;
+        auto s = lel->m_levelSettings;
+        auto level = lel->m_level;
+
+        // Check everything first, so a bad value doesn't leave the level half changed.
+        auto str = [&](char const* key) { return input.contains(key) ? input[key].asString().unwrapOr("") : ""; };
+        int mode = -1, speed = -1;
+        if (input.contains("start_mode") && (mode = indexOf(MODES, str("start_mode"))) < 0) {
+            return ApiResult::error(400, "start_mode must be one of: cube, ship, ball, ufo, wave, robot, spider, swing");
+        }
+        if (input.contains("start_speed") && (speed = indexOf(SPEEDS, str("start_speed"))) < 0) {
+            return ApiResult::error(400, "start_speed must be one of: slow, normal, fast, faster, fastest");
+        }
+        std::vector<std::pair<int, ccColor3B>> colors;
+        if (input.contains("colors")) {
+            if (!input["colors"].isObject()) return ApiResult::error(400, "colors must be an object like {\"background\": \"#287dff\"}");
+            for (auto const& value : input["colors"]) {
+                auto key = value.getKey().value_or("");
+                int id = 0;
+                for (auto [name, channel] : COLOR_CHANNELS) {
+                    if (key == name) id = channel;
+                }
+                if (!id) id = numFromString<int>(key).unwrapOr(0);
+                if (id < 1 || id > 1014) {
+                    return ApiResult::error(400, fmt::format("Unknown color channel \"{}\": use background, ground, line, ground2, "
+                                                             "middleground, middleground2 or a channel number 1-999", key));
+                }
+                auto color = parseHex(value.asString().unwrapOr(""));
+                if (!color) return ApiResult::error(400, fmt::format("Color for \"{}\" must look like \"#rrggbb\"", key));
+                colors.emplace_back(id, *color);
+            }
+        }
+
+        if (input.contains("custom_song_id")) {
+            level->m_songID = static_cast<int>(num(input, "custom_song_id", 0));
+        }
+        if (input.contains("official_song")) {
+            level->m_audioTrack = static_cast<int>(num(input, "official_song", 0));
+            if (!input.contains("custom_song_id")) level->m_songID = 0;
+        }
+        if (input.contains("song_offset")) s->m_songOffset = static_cast<float>(num(input, "song_offset", 0));
+        if (mode >= 0) s->m_startMode = mode;
+        if (speed >= 0) s->m_startSpeed = static_cast<Speed>(speed);
+        if (input.contains("start_mini")) s->m_startMini = flag(input, "start_mini");
+        if (input.contains("start_dual")) s->m_startDual = flag(input, "start_dual");
+        if (input.contains("flip_gravity")) s->m_isFlipped = flag(input, "flip_gravity");
+        if (input.contains("platformer")) s->m_platformerMode = flag(input, "platformer");
+
+        if (input.contains("background")) {
+            s->m_backgroundIndex = std::max(1, static_cast<int>(num(input, "background", 1)));
+            lel->createBackground(s->m_backgroundIndex);
+        }
+        if (input.contains("ground") || input.contains("ground_line")) {
+            if (input.contains("ground")) s->m_groundIndex = std::max(1, static_cast<int>(num(input, "ground", 1)));
+            if (input.contains("ground_line")) s->m_groundLineIndex = std::max(1, static_cast<int>(num(input, "ground_line", 1)));
+            lel->createGroundLayer(s->m_groundIndex, s->m_groundLineIndex);
+        }
+        if (input.contains("middleground")) {
+            s->m_middleGroundIndex = std::max(0, static_cast<int>(num(input, "middleground", 0)));
+            lel->createMiddleground(s->m_middleGroundIndex);
+        }
+
+        for (auto [id, color] : colors) {
+            auto action = s->m_effectManager->getColorAction(id);
+            if (!action) continue;
+            action->m_fromColor = color;
+            action->m_toColor = color;
+            action->m_color = color;
+            s->m_effectManager->setColorAction(action, id);
+        }
+        lel->levelSettingsUpdated();
+        lel->updateLevelColors();
+        return getLevelSettings(input);
+    }
+}
+
+bool screenshotMove(matjson::Value const& input) {
+    auto lel = editor();
+    if (!lel || (!input.contains("x") && !input.contains("y"))) return false;
+    auto winSize = CCDirector::get()->getWinSize();
+    auto layer = lel->m_objectLayer;
+    float zoom = layer->getScale();
+    if (!g_viewBeforeShot) g_viewBeforeShot = layer->getPosition();
+    if (input.contains("x")) layer->setPositionX(winSize.width / 2 - num(input, "x", 0) * zoom);
+    if (input.contains("y")) layer->setPositionY(winSize.height / 2 - (num(input, "y", 0) + GROUND_OFFSET) * zoom);
+    return true;
+}
+
+ApiResult screenshotTake(matjson::Value const& input) {
+    return screenshot(input);
 }
 
 std::vector<ApiRoute> const& apiRoutes() {
@@ -568,6 +772,11 @@ std::vector<ApiRoute> const& apiRoutes() {
         {"POST", "/select", "Select objects in the editor: {\"uids\": [...]} (empty = deselect all)", select},
         {"POST", "/undo", "Undo the last editor action", undo},
         {"POST", "/playtest", "{\"action\": \"start\" | \"stop\"}", playtest},
+        {"GET", "/level-settings", "Song, start mode/speed, background, ground and base colors", getLevelSettings},
+        {"POST", "/level-settings", "Change level settings: {\"custom_song_id\", \"official_song\", \"song_offset\", \"start_mode\", "
+                                    "\"start_speed\", \"start_mini\", \"start_dual\", \"flip_gravity\", \"platformer\", \"background\", "
+                                    "\"ground\", \"ground_line\", \"middleground\", \"colors\": {\"background\": \"#rrggbb\", ...}}", setLevelSettings},
+        {"POST", "/chat/reply", "Answer in the in-game chat: {\"text\", \"final\"? (default true; false = progress status only)}", chat::reply},
     };
     return routes;
 }
@@ -586,6 +795,17 @@ matjson::Value apiInfo() {
                         "(no release = tap), \"until_x\"? (default: past the last object), \"speed\"? (0.25-4), \"timeout\"? (s)}. "
                         "Returns result passed/died/stopped/timeout, position, progress, objects near death and the player path."},
     }));
+    endpoints.push(matjson::makeObject({
+        {"method", "GET"},
+        {"path", "/screenshot"},
+        {"description", "PNG of the level (base64) without the editor UI. Query: x, y to center the picture elsewhere; ui=1 keeps the editor UI"},
+    }));
+    endpoints.push(matjson::makeObject({
+        {"method", "GET"},
+        {"path", "/chat/wait"},
+        {"description", "Wait for the user's next message from the in-game AI chat. Query: timeout (s, default 50, max 300). "
+                        "Returns {\"message\": null} if nothing came in time; call it again."},
+    }));
     // Most used object IDs, so an AI can build without guessing.
     static auto const commonIds = matjson::makeObject({
         {"blocks", "1 default block"},
@@ -597,6 +817,10 @@ matjson::Value apiInfo() {
         {"speed", "200 slow, 201 normal, 202 fast, 203 faster, 1334 fastest"},
         {"triggers", "899 color, 901 move, 1006 pulse, 1007 alpha, 1049 toggle, 1268 spawn, 1346 rotate"},
         {"misc", "31 start position"},
+        {"coloring", "props {\"21\": channel} sets an object's main color, {\"22\": channel} its detail color; set channel "
+                     "colors with gd_set_level_settings colors {\"1\": \"#ff2d95\"}. Block 1 has a black fill in its texture, "
+                     "only its outline takes the color; 211 is a plain square that is fully colored (good for colorful "
+                     "decoration). 899 color trigger: props 23 target channel (1000 background, 1001 ground), 7/8/9 RGB, 10 seconds"},
     });
     // Measured in-game with /test (cube, normal gravity, units: 30 = 1 block).
     // Lengths are takeoff to landing on flat ground; height is above the ground.

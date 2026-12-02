@@ -24,6 +24,11 @@ export const REFERENCE = {
     speed: "200 slow, 201 normal, 202 fast, 203 faster, 1334 fastest",
     triggers: "899 color, 901 move, 1006 pulse, 1007 alpha, 1049 toggle, 1268 spawn, 1346 rotate",
     misc: "31 start position",
+    coloring:
+      'props {"21": channel} sets an object\'s main color, {"22": channel} its detail color; set channel colors with ' +
+      'gd_set_level_settings colors {"1": "#ff2d95"}. Block 1 has a black fill in its texture, only its outline takes ' +
+      "the color; 211 is a plain square that is fully colored (good for colorful decoration). 899 color trigger: props " +
+      "23 target channel (1000 background, 1001 ground), 7/8/9 RGB, 10 seconds",
   },
   physics: {
     cube_jump: "height ~64 at every speed; length: slow 106, normal 136, fast 176, faster 206, fastest 252",

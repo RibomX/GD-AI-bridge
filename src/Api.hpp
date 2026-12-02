@@ -32,4 +32,8 @@ matjson::Value apiInfo();
 ApiResult testStart(matjson::Value const& input);
 std::optional<ApiResult> testPoll(double timeoutSeconds);
 
+// Screenshot in two steps: move the camera (if x/y given), let a frame pass, then render.
+bool screenshotMove(matjson::Value const& input);
+ApiResult screenshotTake(matjson::Value const& input);
+
 void startServer(int port);

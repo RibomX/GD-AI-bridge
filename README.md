@@ -1,18 +1,30 @@
 # GD AI Bridge
 
-[![Geometry Dash 2.2091](https://img.shields.io/badge/Geometry%20Dash-2.2091-brightgreen?style=for-the-badge)](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.2.5)
+[![Geometry Dash 2.2091](https://img.shields.io/badge/Geometry%20Dash-2.2091-brightgreen?style=for-the-badge)](https://github.com/RibomX/GD-AI-bridge/releases/latest)
 [![Geode v6](https://img.shields.io/badge/Geode-v6-blue?style=for-the-badge)](https://geode-sdk.org)
 [![Latest release](https://img.shields.io/github/v/release/RibomX/GD-AI-bridge?style=for-the-badge&label=latest)](https://github.com/RibomX/GD-AI-bridge/releases/latest)
 
 > [!IMPORTANT]
-> ## v0.2.5 supports the new Geometry Dash 2.2091
-> The mod works again on the latest Geometry Dash (2.2091) with **Geode v6** – live editing, AI playtests and everything else are back.
-> **[Download v0.2.5](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.2.5)** · [How to update](#updating-from-an-older-version)
+> ## v0.3.0: talk to the AI right inside the editor
+> A new **AI** button in the editor opens a chat: write what you want, and the AI connected through MCP builds it live.
+> It can now also **see the level** (screenshots) and change **level settings** (song, colors, background, start mode).
+> Works on the latest Geometry Dash 2.2091 with **Geode v6**.
+> **[Download v0.3.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.3.0)** · [How to update](#updating-from-an-older-version)
 
 A Geode mod that lets **any AI** read and edit levels in the Geometry Dash editor.
 Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and watch it happen live in the editor.
 
 Supports Geometry Dash 2.2091 on Windows, Geode 6.0.0+.
+
+## What's new in v0.3.0
+
+- **AI chat in the editor** – an *AI* button next to the delete button opens a chat styled like level comments. Write what you want to build or change; the AI connected through MCP picks it up, edits the level live and answers in the chat. The chat is saved per level.
+- **Undo AI changes** – one click undoes everything the AI changed for your last message
+- **The AI can see the level** – `gd_screenshot` gives it a picture of the editor view (also of other parts of the level), so it can check and fix how things look
+- **Level settings** – song, start mode and speed, mini/dual/flipped gravity, platformer, background, ground and colors (`gd_get_level_settings`, `gd_set_level_settings`)
+- **Coloring tips** for the AI in `gd_reference`: color channels, fully colorable objects and color triggers
+
+Update both parts: the mod file (v0.3.0) and the AI adapter (0.3.0 – `npx` downloads it automatically, just restart your AI app).
 
 ## What's new in v0.2.5
 
@@ -55,6 +67,9 @@ Coming from v0.1.0? See [Updating](#updating-from-an-older-version).
 - **Work in the background** – the game keeps running while minimized in the editor
 - **Work with the game closed** – list, create and edit your local levels directly in the save file
 - **Make level files** – save a level as a `.gdlvl` file to import in Geometry Dash 2.209+
+- **Chat with you in the editor** – you write in the in-game AI chat, the AI answers there
+- **Look at the level** – screenshots of any part of the level, without the editor buttons
+- **Change level settings** – song, start mode and speed, background, ground and colors
 
 Everything the AI does is a normal editor action, so Ctrl+Z works as usual.
 
@@ -178,6 +193,9 @@ codex mcp add geometry-dash -- cmd /c npx -y gd-ai-bridge-mcp
 **Live (game open):** open a level in the editor and ask your AI something like *"build me a short neon level with a ship part, and test that it's beatable"*.
 You can minimize the game while the AI works – in the editor it keeps running (mod setting *Keep running when minimized*).
 
+**In-game chat:** tell your AI once *"listen to the GD chat"*. Then click the **AI** button in the editor (next to the delete button) and write there – the AI reads your messages, builds, and answers in the chat. The panel shows whether the AI is connected or working.
+The AI listens only while its conversation runs: if the panel says *AI not connected*, ask it to listen again. **Undo AI changes** undoes everything the AI did for your last message (level settings like colors and song aren't part of the editor's undo, so they stay).
+
 **Offline (game closed):** close Geometry Dash completely and ask your AI to *"create a new level called Neon Run and build ..."*. It edits your save file directly; you'll see the level next time you start the game.
 Before its first change, the AI backs up your save file as `CCLocalLevels.dat.gdaibridge-backup-<date>` next to it (`%LOCALAPPDATA%\GeometryDash`; the last 5 are kept).
 Playtests need the game, so offline the AI can build but not test.
@@ -223,6 +241,11 @@ function-calling models (OpenAI, Gemini, Ollama, ...) or your own scripts.
 | POST | `/undo` | – |
 | POST | `/playtest` | `{"action": "start"}` / `{"action": "stop"}` |
 | POST | `/test` | `{"inputs": [{"x": 255}, {"x": 900, "release": 1100}], "until_x"?, "speed"?: 1-4, "path_step"?}` |
+| GET | `/screenshot` | `x`, `y` (center the picture elsewhere), `ui=1` (keep the editor UI) – returns `png_base64` and the visible area |
+| GET | `/level-settings` | – |
+| POST | `/level-settings` | `{"start_mode": "ship", "start_speed": "fast", "background": 5, "colors": {"background": "#287dff", "1": "#ff2d95"}}` |
+| GET | `/chat/wait` | `timeout` (s, default 50, max 300) – waits for the user's next message in the in-game chat |
+| POST | `/chat/reply` | `{"text": "Done!", "final"?: true}` – `final: false` only updates the "AI is working" status |
 
 Object fields: `id`, `x`, `y`, `rotation`, `scale`, `scale_x`, `scale_y`, `flip_x`, `flip_y`, `groups`, and `props` for any other raw GD property (e.g. `{"21": 3}` sets the main color channel).
 A `region` is `{"x_min", "x_max", "y_min", "y_max"}` (all optional). Fill, line and copy create at most 10 000 objects per request.
