@@ -9,6 +9,7 @@
 > A new **AI** button in the editor opens a chat: write what you want, and the AI connected through MCP builds it live.
 > It can now also **see the level** (screenshots) and change **level settings** (song, colors, background, start mode).
 > Works on the latest Geometry Dash 2.2091 with **Geode v6**.
+> **Video on YouTube on December 4** – watch the new AI chat in action on the RibomDash channel.
 > **[Download v0.3.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.3.0)** · [How to update](#updating-from-an-older-version)
 
 A Geode mod that lets **any AI** read and edit levels in the Geometry Dash editor.
