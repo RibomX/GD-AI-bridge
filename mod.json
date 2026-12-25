@@ -12,17 +12,27 @@
   "settings": {
     "port": {
       "type": "int",
-      "name": "Server port",
-      "description": "Local API server port. The server currently listens on 127.0.0.1 only.",
+      "name": "Порт сервера",
+      "description": "Порт локального API-сервера. Сервер принимает подключения только по адресу 127.0.0.1.",
       "default": 7312,
       "min": 1024,
       "max": 65535
     },
     "run-minimized": {
       "type": "bool",
-      "name": "Keep running when minimized",
-      "description": "While you are in the editor, the game keeps running when minimized, so the AI can keep working in the background.",
+      "name": "Работа в свёрнутом режиме",
+      "description": "Пока открыт редактор, игра продолжает работать в фоне, чтобы ИИ мог продолжать работу.",
       "default": true
+    },
+    "language": {
+      "type": "string",
+      "name": "Язык интерфейса",
+      "description": "Выберите язык окна чата GD AI Bridge. Изменения применяются сразу.",
+      "default": "Русский",
+      "one-of": [
+        "Русский",
+        "English"
+      ]
     }
   }
 }
