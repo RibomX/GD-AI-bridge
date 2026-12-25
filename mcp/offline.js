@@ -67,8 +67,10 @@ function decodeLevelString(s) {
   return zlib.gunzipSync(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64")).toString("utf8");
 }
 
+// GD level strings use the standard Base64 alphabet (ZipUtils::compressString),
+// unlike the URL-safe Base64 wrapper used by CCLocalLevels.dat itself.
 function encodeLevelString(s) {
-  return zlib.gzipSync(Buffer.from(s, "utf8")).toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
+  return zlib.gzipSync(Buffer.from(s, "utf8")).toString("base64");
 }
 
 // --- minimal XML tree, serialized back exactly as GD writes it ---
@@ -395,7 +397,8 @@ function exportLevel(body) {
 
   const safeName = lvl.name.replace(/[<>:"/\\|?*]+/g, "_").trim() || "level";
   const file = body.path ?? path.join(process.env.USERPROFILE ?? ".", "Desktop", `${safeName}.gdlvl`);
-  fs.writeFileSync(file, zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"));
+  // .gdlvl is the standard Base64 encoding of a gzipped plist (not base64url).
+  fs.writeFileSync(file, zlib.gzipSync(Buffer.from(xml, "utf8")).toString("base64"));
   return { exported: lvl.name, file, how_to_import: "In Geometry Dash 2.209+: Create -> import the .gdlvl file" };
 }
 
