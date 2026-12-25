@@ -1,0 +1,41 @@
+name: Build Android64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - android-port
+    paths:
+      - "src/**"
+      - "CMakeLists.txt"
+      - "mod.json"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android64:
+    name: Build for Android 64-bit (ARM64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Geode mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: given
+          target: Android64
+          build-config: Release
+          use-lto: true
+
+      - name: Upload .geode package
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd-ai-bridge-android64
+          path: ${{ steps.build.outputs.build-output }}
+          if-no-files-found: error
+          retention-days: 14
