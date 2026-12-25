@@ -182,6 +182,12 @@ namespace {
 
     // --- endpoints ---
 
+    std::string emptyLevelMessage() {
+        return Mod::get()->getSettingValue<std::string>("language") == "English"
+            ? "This level is empty: it has no objects yet. Add blocks, spikes, decorations or other objects."
+            : emptyLevelMessage();
+    }
+
     ApiResult status(matjson::Value const&) {
         auto lel = editor();
         if (!lel) return ApiResult::ok(matjson::makeObject({{"in_editor", false}}));
@@ -191,7 +197,7 @@ namespace {
             {"object_count", lel->m_objects->count()},
             {"empty_level", lel->m_objects->count() == 0},
             {"message", lel->m_objects->count() == 0
-                ? "Этот уровень пустой: в нём пока нет объектов. Добавьте блоки, шипы, декорации или другие объекты."
+                ? emptyLevelMessage()
                 : ""},
             {"playtesting", lel->m_playbackMode != PlaybackMode::Not},
         }));
