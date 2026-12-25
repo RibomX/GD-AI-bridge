@@ -8,7 +8,7 @@
   "name": "GD AI Bridge",
   "version": "v0.3.0",
   "developer": "RibomDev",
-  "description": "Lets any AI (via MCP or plain HTTP) read and edit levels in the editor.",
+  "description": "Позволяет ИИ читать и редактировать уровни Geometry Dash через MCP или локальный HTTP API.",
   "settings": {
     "port": {
       "type": "int",
