@@ -1,27 +1,28 @@
 {
-	"geode": "6.0.0",
-	"gd": {
-		"win": "2.2091"
-	},
-	"id": "ribomdev.gd-ai-bridge",
-	"name": "GD AI Bridge",
-	"version": "v0.3.0",
-	"developer": "RibomDev",
-	"description": "Lets any AI (via MCP or plain HTTP) read and edit levels in the editor.",
-	"settings": {
-		"port": {
-			"type": "int",
-			"name": "Server port",
-			"description": "Local port of the API server (127.0.0.1 only). Restart the game after changing.",
-			"default": 7312,
-			"min": 1024,
-			"max": 65535
-		},
-		"run-minimized": {
-			"type": "bool",
-			"name": "Keep running when minimized",
-			"description": "While you are in the editor, the game keeps running when minimized, so the AI can keep working in the background.",
-			"default": true
-		}
-	}
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "ribomdev.gd-ai-bridge",
+  "name": "GD AI Bridge",
+  "version": "v0.3.0",
+  "developer": "RibomDev",
+  "description": "Lets any AI (via MCP or plain HTTP) read and edit levels in the editor.",
+  "settings": {
+    "port": {
+      "type": "int",
+      "name": "Server port",
+      "description": "Local API server port. The server currently listens on 127.0.0.1 only.",
+      "default": 7312,
+      "min": 1024,
+      "max": 65535
+    },
+    "run-minimized": {
+      "type": "bool",
+      "name": "Keep running when minimized",
+      "description": "While you are in the editor, the game keeps running when minimized, so the AI can keep working in the background.",
+      "default": true
+    }
+  }
 }
