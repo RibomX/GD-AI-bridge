@@ -75,7 +75,7 @@ protected:
         send->setPosition({center.x + 155.f, 55.f});
         m_menu->addChild(send);
 
-        m_undoBtn = gdButton(chat::isRussian() ? "Отменить действия ИИ" : "Undo AI changes", "GJ_button_02.png", .7f, this, menu_selector(ChatPopup::onUndoAll));
+        m_undoBtn = gdButton(chat::isRussian() ? "Отменить ИИ" : "Undo AI changes", "GJ_button_02.png", .7f, this, menu_selector(ChatPopup::onUndoAll));
         m_undoBtn->setPosition({center.x - 50.f, 22.f});
         m_menu->addChild(m_undoBtn);
 
