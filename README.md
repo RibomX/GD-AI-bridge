@@ -15,7 +15,7 @@
 A Geode mod that lets **any AI** read and edit levels in the Geometry Dash editor.
 Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and watch it happen live in the editor.
 
-Supports Geometry Dash 2.2091 on Windows, Geode 6.0.0+.
+Android port in progress: target support is being added for Geometry Dash 2.2091 on Android64 (ARM64) with Geode 6.0.0+. The original Windows target remains supported.
 
 ## What's new in v0.3.0
 
@@ -282,6 +282,18 @@ npm install
 Claude Code picks up the local copy automatically from [`.mcp.json`](.mcp.json) when you open this folder.
 
 ### Building the mod
+
+#### Android64 (ARM64)
+
+Install Geode CLI 4+, Android NDK, and Ninja. Set `ANDROID_NDK_ROOT` (or `ANDROID_NDK_HOME`) to the NDK directory, then run:
+
+```bash
+bash build-android.sh
+```
+
+This invokes `geode build -p android64`. The Android package is expected under `build-android64/`. This target declaration and build script are an initial port; a successful device build and runtime test are still required.
+
+#### Windows
 
 Requirements: LLVM/Clang 19+ (Geode 6 is built with Clang on Windows), Visual Studio 2022 Build Tools (for the Windows SDK), CMake, Ninja, Geode CLI 4 + SDK 6.
 
