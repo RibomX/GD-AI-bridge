@@ -379,7 +379,7 @@ function createLevel(name) {
 const openLevelInfo = (lvl) => ({ level_name: lvl.name, object_count: lvl.objects.length });
 
 // GD 2.209+ can import a single level from a .gdlvl file: the level's plist dict,
-// gzipped and url-safe base64 encoded (no XOR, unlike the save file).
+// gzipped and standard Base64 encoded (no XOR, unlike the save file).
 function exportLevel(body) {
   const lvl = level();
   const { levels } = load();
