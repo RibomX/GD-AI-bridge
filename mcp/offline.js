@@ -67,6 +67,8 @@ function decodeLevelString(s) {
   return zlib.gunzipSync(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64")).toString("utf8");
 }
 
+// GD level strings use the standard Base64 alphabet (ZipUtils::compressString),
+// unlike the URL-safe Base64 wrapper used by CCLocalLevels.dat itself.
 function encodeLevelString(s) {
   return zlib.gzipSync(Buffer.from(s, "utf8")).toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
 }

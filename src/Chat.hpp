@@ -28,6 +28,8 @@ namespace chat {
     int undoAll(LevelEditorLayer* lel);
     bool canUndoAll();
     AiState aiState();
+    // Selected UI language (Russian by default; English is available in mod settings).
+    bool isRussian();
     std::string const& progress();
     // Bumped on every change, so the panel knows when to redraw.
     int version();

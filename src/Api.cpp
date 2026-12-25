@@ -182,6 +182,12 @@ namespace {
 
     // --- endpoints ---
 
+    std::string emptyLevelMessage() {
+        return Mod::get()->getSettingValue<std::string>("language") == "English"
+            ? "This level is empty: it has no objects yet. Add blocks, spikes, decorations or other objects."
+            : emptyLevelMessage();
+    }
+
     ApiResult status(matjson::Value const&) {
         auto lel = editor();
         if (!lel) return ApiResult::ok(matjson::makeObject({{"in_editor", false}}));
@@ -189,6 +195,10 @@ namespace {
             {"in_editor", true},
             {"level_name", std::string(lel->m_level->m_levelName)},
             {"object_count", lel->m_objects->count()},
+            {"empty_level", lel->m_objects->count() == 0},
+            {"message", lel->m_objects->count() == 0
+                ? emptyLevelMessage()
+                : ""},
             {"playtesting", lel->m_playbackMode != PlaybackMode::Not},
         }));
     }
@@ -224,11 +234,22 @@ namespace {
         if (compact) {
             return ApiResult::ok(matjson::makeObject({
                 {"total", matched},
+                {"empty_level", lel->m_objects->count() == 0},
+                {"message", lel->m_objects->count() == 0
+                    ? "Этот уровень пустой: в нём пока нет объектов. Добавьте блоки, шипы, декорации или другие объекты."
+                    : ""},
                 {"format", "uid,id,x,y[,rotation,scale_x,scale_y];..."},
                 {"objects", compactList},
             }));
         }
-        return ApiResult::ok(matjson::makeObject({{"total", matched}, {"objects", list}}));
+        return ApiResult::ok(matjson::makeObject({
+            {"total", matched},
+            {"empty_level", lel->m_objects->count() == 0},
+            {"message", lel->m_objects->count() == 0
+                ? "Этот уровень пустой: в нём пока нет объектов. Добавьте блоки, шипы, декорации или другие объекты."
+                : ""},
+            {"objects", list},
+        }));
     }
 
     char mapChar(GameObject* obj) {

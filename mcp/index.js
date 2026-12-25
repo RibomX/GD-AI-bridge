@@ -161,7 +161,9 @@ tool(
 tool(
   "gd_get_objects",
   "List objects in the open level, optionally only within an x range. Compact by default: " +
-    "'uid,id,x,y[,rotation,scale_x,scale_y];...' (rotation/scale only when not default).",
+    "'uid,id,x,y[,rotation,scale_x,scale_y];...' (rotation/scale only when not default). " +
+    "If empty_level is true, the level has no objects: explicitly tell the user in their language that the level is empty " +
+    "and suggest adding blocks, hazards, decorations or other objects; never invent objects.",
   {
     x_min: z.number().optional(),
     x_max: z.number().optional(),

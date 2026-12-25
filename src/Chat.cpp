@@ -96,13 +96,19 @@ namespace chat {
         int undone = 0;
         for (; undone < g_undoSteps; undone++) lel->m_editorUI->undoLastAction(nullptr);
         g_undoSteps = 0;
-        add(Kind::Info, fmt::format("Undid {} AI change{}.", undone, undone == 1 ? "" : "s"));
+        add(Kind::Info, isRussian()
+            ? fmt::format("Отменено изменений ИИ: {}.", undone)
+            : fmt::format("Undid {} AI change{}.", undone, undone == 1 ? "" : "s"));
         return undone;
     }
 
     bool canUndoAll() {
         auto lel = LevelEditorLayer::get();
         return lel && lel == g_undoLayer && g_undoSteps > 0;
+    }
+
+    bool isRussian() {
+        return Mod::get()->getSettingValue<std::string>("language") != "English";
     }
 
     AiState aiState() {
