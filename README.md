@@ -15,7 +15,7 @@
 >
 > iPhone isn't supported.
 >
-> **Phone users, until about December 30:** you have to [change one line](#phone-users-one-extra-step-until-december-30) in your AI's config, because the new adapter isn't on npm yet. PC users don't change anything.
+> **Phone users, until about December 30:** you have to [change one line](#phone-users-one-extra-step-until-december-30) in your AI's config, because the AI adapter **isn't in the mod file** and the new one isn't on npm yet. Your AI can do it for you – just send it the ready-made message. PC users don't change anything.
 >
 > **[Download v0.4.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.4.0)** · [Install on Android](#install-on-android) · [How to update](#updating-from-an-older-version)
 
@@ -246,7 +246,28 @@ Next time *"connect to my phone"* is enough. To work on the PC again, say *"conn
 
 ### Phone users: one extra step until December 30
 
-Until about **December 30**, the new AI adapter (0.4.0) isn't on npm yet, so the AI doesn't get it automatically. To use your phone before that, change one line on your PC:
+> [!WARNING]
+> **The mod file doesn't contain the AI adapter.** GD AI Bridge has two parts:
+>
+> | Part | Where it runs | How you get it |
+> | --- | --- | --- |
+> | **Mod** (`.geode`) | in the game, on your phone | you download it |
+> | **AI adapter** | on your PC, next to your AI | your AI downloads it, from the place written in its config |
+>
+> The new adapter (0.4.0) isn't on npm until about **December 30**. Until then, one line in your AI's config on the PC has to point to GitHub instead.
+
+**Easiest: let your AI do it.** If your AI can edit files on your PC (Claude Code, Cursor, Codex, Gemini CLI, ...), copy this and send it:
+
+```text
+Set up GD AI Bridge for my phone: https://github.com/RibomX/GD-AI-bridge
+In my MCP config (the one of the AI app I use), set the "geometry-dash" server to
+command: cmd
+args: /c, npx, -y, https://github.com/RibomX/GD-AI-bridge/releases/download/v0.4.0/gd-ai-bridge-mcp-0.4.0.tgz
+Add the server if it isn't there. Make a backup of the file first and don't change anything else in it.
+Then tell me to restart the app.
+```
+
+**Or change the line yourself:**
 
 **AI apps (Claude Desktop, Cursor, ...)** – in the config file from [step 2](#2-connect-your-ai), replace the `"args"` line of `"geometry-dash"` with this one, save, and fully restart the app:
 
