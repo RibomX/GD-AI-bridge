@@ -1,4 +1,5 @@
 build/
+build-*/
 .cache/
 node_modules/
 disabled-mod/

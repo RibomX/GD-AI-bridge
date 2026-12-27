@@ -5,17 +5,30 @@
 [![Latest release](https://img.shields.io/github/v/release/RibomX/GD-AI-bridge?style=for-the-badge&label=latest)](https://github.com/RibomX/GD-AI-bridge/releases/latest)
 
 > [!IMPORTANT]
-> ## v0.3.0: talk to the AI right inside the editor
-> A new **AI** button in the editor opens a chat: write what you want, and the AI connected through MCP builds it live.
-> It can now also **see the level** (screenshots) and change **level settings** (song, colors, background, start mode).
-> Works on the latest Geometry Dash 2.2091 with **Geode v6**.
-> **Trailer / showcase of v0.3.0 on YouTube on December 4** – on the RibomDash channel.
-> **[Download v0.3.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.3.0)** · [How to update](#updating-from-an-older-version)
+> ## v0.4.0: AI chat in the editor – now on your Android phone too
+> - **Chat in the editor on your phone** – tap the **AI** button, write what you want, and watch it being built live on the phone.
+> - **The AI tests its own levels** – it plays the level right in your game, sees where it died and fixes it.
+>
+> **What must be running:**
+> 1. **The AI on your computer** (Claude, ...). It does the work, the phone alone isn't enough. Both must be on the same Wi-Fi.
+> 2. **A level open in the editor on the phone.** Keep the game on the screen – when the phone locks or you open another app, the AI has to wait.
+>
+> iPhone isn't supported.
+>
+> **[Download v0.4.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.4.0)** · [Install on Android](#install-on-android) · [How to update](#updating-from-an-older-version)
 
 A Geode mod that lets **any AI** read and edit levels in the Geometry Dash editor.
 Ask Claude, ChatGPT or any other AI to build, inspect or change your level, and watch it happen live in the editor.
 
-Supports Geometry Dash 2.2091 on Windows, Geode 6.0.0+.
+Supports Geometry Dash 2.2091 on Windows and Android, Geode 6.0.0+.
+
+## What's new in v0.4.0
+
+- **Android** – the same mod file now works on Windows and Android. Pair the phone with your PC once with a code. See [Install on Android](#install-on-android).
+- **AI chat in the editor on the phone** – the same chat as on PC, with *Undo AI changes*. The AI app runs on your PC, and a level must be open in the editor on the phone.
+- **AI playtests on the phone** – the AI plays the level in the game on your phone to check that it can be beaten
+- **Easier listening** – just write *"GD"* to your AI and it starts listening to the in-game chat. It also goes on listening after a task you gave it in the AI app.
+- **Saves your usage** – after 15 quiet minutes the AI stops listening. Write *"GD"* again to go on.
 
 ## What's new in v0.3.0
 
@@ -37,7 +50,7 @@ Update both parts: the mod file (v0.3.0) and the AI adapter (0.3.0 – `npx` dow
 | | Geometry Dash 2.2091 (most players) | Geometry Dash 2.2081 (not updated) |
 | --- | --- | --- |
 | **New here** | Install Geode v6, then do [step 1](#1-install-the-mod) and [step 2](#2-connect-your-ai). | Use [mod v0.2.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.2.0) with Geode 5, and do step 2. |
-| **Already using GD AI Bridge** | Update Geode to v6, then replace the mod file with v0.2.5 (see [Updating](#updating-from-an-older-version)). Your AI config stays the same. | Nothing to change. |
+| **Already using GD AI Bridge** | Update Geode to v6, then replace the mod file with the latest version (see [Updating](#updating-from-an-older-version)). Your AI config stays the same. | Nothing to change. |
 
 On 2.209 (before the 2.2091 patch) there is no Geode support, so the mod doesn't run there. Offline mode and `.gdlvl` level files still work without the mod.
 
@@ -65,7 +78,8 @@ Coming from v0.1.0? See [Updating](#updating-from-an-older-version).
 - **See the level** – a cheap ASCII map of any area, plus a compact object list
 - **Test its own work** – play the level with planned inputs and get back where and on what the player died
 - **Know the physics** – jump heights and lengths per speed, pads, orbs and ship, measured in-game
-- **Work in the background** – the game keeps running while minimized in the editor
+- **Work on your phone** – build live in Geometry Dash on Android, over your home Wi-Fi
+- **Work in the background** – on PC the game keeps running while minimized in the editor
 - **Work with the game closed** – list, create and edit your local levels directly in the save file
 - **Make level files** – save a level as a `.gdlvl` file to import in Geometry Dash 2.209+
 - **Chat with you in the editor** – you write in the in-game AI chat, the AI answers there
@@ -80,6 +94,8 @@ Everything the AI does is a normal editor action, so Ctrl+Z works as usual.
 
 ### 1. Install the mod
 
+On a phone? Follow [Install on Android](#install-on-android) instead, then do step 2 on your PC.
+
 1. Install [Geode](https://geode-sdk.org) if you don't have it yet.
 2. Download `ribomdev.gd-ai-bridge.geode` from the [latest release](https://github.com/RibomX/GD-AI-bridge/releases/latest).
 3. Put it into your `Geometry Dash/geode/mods` folder (in game: Geode menu → settings icon → *Open Mods Folder*).
@@ -93,7 +109,7 @@ Everything the AI does is a normal editor action, so Ctrl+Z works as usual.
 
 Your AI connection doesn't need any changes: `npx` downloads the newest adapter automatically.
 
-> Geode's mod index does not accept mods that use AI to place objects, so this mod is only available here on GitHub.
+> This mod isn't in Geode's mod index, which doesn't accept mods whose code was mostly written with AI. It is only available here on GitHub.
 
 ### 2. Connect your AI
 
@@ -194,7 +210,7 @@ codex mcp add geometry-dash -- cmd /c npx -y gd-ai-bridge-mcp
 **Live (game open):** open a level in the editor and ask your AI something like *"build me a short neon level with a ship part, and test that it's beatable"*.
 You can minimize the game while the AI works – in the editor it keeps running (mod setting *Keep running when minimized*).
 
-**In-game chat:** tell your AI once *"listen to the GD chat"*. Then click the **AI** button in the editor (next to the delete button) and write there – the AI reads your messages, builds, and answers in the chat. The panel shows whether the AI is connected or working.
+**In-game chat:** write *"GD"* to your AI (or *"listen to the GD chat"*). Then click the **AI** button in the editor (next to the delete button) and write there – the AI reads your messages, builds, and answers in the chat. The panel shows whether the AI is connected or working.
 The AI listens only while its conversation runs: if the panel says *AI not connected*, ask it to listen again. **Undo AI changes** undoes everything the AI did for your last message (level settings like colors and song aren't part of the editor's undo, so they stay).
 
 **Offline (game closed):** close Geometry Dash completely and ask your AI to *"create a new level called Neon Run and build ..."*. It edits your save file directly; you'll see the level next time you start the game.
@@ -202,6 +218,35 @@ Before its first change, the AI backs up your save file as `CCLocalLevels.dat.gd
 Playtests need the game, so offline the AI can build but not test.
 
 > Don't start the game while the AI is editing offline. The AI stops writing as soon as it sees the game running, but the game would overwrite changes made after it started.
+
+## Install on Android
+
+You need the full Geometry Dash from Google Play (not Lite), version 2.2091, and a **PC on the same Wi-Fi** where your AI app runs.
+
+**On the PC:** do [step 2](#2-connect-your-ai). The mod itself doesn't have to be installed there.
+
+**On the phone:**
+
+1. Install [Geode for Android](https://geode-sdk.org/install) and start the game through it. Geode keeps its own save, so your levels aren't there at first – to bring them over, save in your account in the normal game and load in Geode.
+2. Download `ribomdev.gd-ai-bridge.geode` from the [latest release](https://github.com/RibomX/GD-AI-bridge/releases/latest). If your browser adds `.zip` to the name, rename it back.
+3. In the game, open the Geode mod list, choose to install a mod from a file and pick the downloaded file. (The first time only a warning appears – press the button again.) Restart the game.
+
+**Connect them (once):**
+
+1. On the phone, open a level in the editor, tap **AI**, then **Connect PC**. If Android asks about *nearby devices* or the *local network*, allow it.
+2. The panel shows an address and a code. Write them to your AI on the PC, for example:
+   > Connect to GD on my phone. Address 192.168.1.23, code 482 913
+3. When the panel says *AI connected*, write from the phone.
+
+Next time *"connect to my phone"* is enough. To work on the PC again, say *"connect to GD on this PC"*.
+
+**Good to know**
+
+- **The AI app on the PC must stay open**, and so must its conversation. Otherwise the panel says *AI not connected*.
+- **Keep a level open in the editor, with the game on the screen.** The AI can't work from the menu, and Android stops the game when the phone locks or you open another app; the AI waits and goes on when you come back. Set a longer screen timeout for bigger jobs.
+- **Save your level often.** If the game is closed, unsaved changes are lost.
+- Use it on your home Wi-Fi only, the connection isn't encrypted. Tap **Connect PC** again to turn it off and forget all paired PCs.
+- Offline mode works on the PC only.
 
 ## Troubleshooting
 
@@ -211,6 +256,8 @@ Playtests need the game, so offline the AI can build but not test.
 | "Game did not respond in time" | The game is loading or a popup is open; try again. If you turned off *Keep running when minimized*, restore the window. |
 | "Not in the level editor" | Open a level in the editor, or close the game completely to work offline. |
 | A level made offline doesn't show up | Start the game only after the AI is done. Your previous save file is in the backups next to it. |
+| The PC can't connect to the phone | Both must be on the same Wi-Fi and the game open on the phone's screen. In the phone settings, open *Apps → Geode → Permissions* and allow *Nearby devices*. A VPN or ad blocker on the phone can block it too. |
+| The AI says it can't connect to phones | It still runs an old adapter: restart the AI app. |
 | Port 7312 is taken | Change the port in the mod settings, restart the game, and set `GD_BRIDGE_URL` (e.g. `http://127.0.0.1:7400`) in the MCP config's `env`. |
 
 ---
@@ -246,6 +293,7 @@ function-calling models (OpenAI, Gemini, Ollama, ...) or your own scripts.
 | GET | `/level-settings` | – |
 | POST | `/level-settings` | `{"start_mode": "ship", "start_speed": "fast", "background": 5, "colors": {"background": "#287dff", "1": "#ff2d95"}}` |
 | GET | `/chat/wait` | `timeout` (s, default 50, max 300) – waits for the user's next message in the in-game chat |
+| POST | `/pair` | `{"code": "482913"}` – pairs a PC over Wi-Fi, returns `{"token"}` |
 | POST | `/chat/reply` | `{"text": "Done!", "final"?: true}` – `final: false` only updates the "AI is working" status |
 
 Object fields: `id`, `x`, `y`, `rotation`, `scale`, `scale_x`, `scale_y`, `flip_x`, `flip_y`, `groups`, and `props` for any other raw GD property (e.g. `{"21": 3}` sets the main color channel).
@@ -268,7 +316,9 @@ curl -X POST http://127.0.0.1:7312/objects -d "{\"objects\":[{\"id\":1,\"x\":15,
 
 ### Security
 
-The server listens on `127.0.0.1` only. Requests that carry an `Origin` header (web pages) or a foreign `Host` header (DNS rebinding) are rejected, so websites open in your browser cannot touch your levels.
+By default the server listens on `127.0.0.1` only. Requests that carry an `Origin` header (web pages) or a foreign `Host` header (DNS rebinding) are rejected, so websites open in your browser cannot touch your levels.
+
+With *Allow Wi-Fi connection* on, the server also accepts requests from the local network, but only with `Authorization: Bearer <token>`. A PC gets its token from `POST /pair` with the 6-digit code shown in the AI panel. A code works for 5 minutes and for one PC; after 5 wrong tries pairing is locked for a minute. The traffic is plain HTTP, so use it on a trusted network only. The adapter keeps the token in `~/.gd-ai-bridge.json`.
 
 ### Working on the MCP adapter
 
@@ -291,11 +341,17 @@ build.bat
 
 This builds `build/ribomdev.gd-ai-bridge.geode` and installs it into your Geode mods folder.
 
+For Android you also need the Android NDK r29+. This packs both Android versions and the last Windows build into `build-dist/ribomdev.gd-ai-bridge.geode`:
+
+```bash
+ANDROID_NDK_ROOT=path/to/ndk sh build-android.sh
+```
+
 ### Releasing
 
-1. Bump `version` in `mod.json` and `mcp/package.json`, run `build.bat`.
+1. Bump `version` in `mod.json` and `mcp/package.json`, run `build.bat`, then `build-android.sh`.
 2. `cd mcp && npm publish`
-3. Create a GitHub release and attach `build/ribomdev.gd-ai-bridge.geode`.
+3. Create a GitHub release and attach `build-dist/ribomdev.gd-ai-bridge.geode`.
 
 ## License
 

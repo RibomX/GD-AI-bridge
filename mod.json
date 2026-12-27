@@ -1,18 +1,25 @@
 {
 	"geode": "6.0.0",
 	"gd": {
-		"win": "2.2091"
+		"win": "2.2091",
+		"android": "2.2091"
 	},
 	"id": "ribomdev.gd-ai-bridge",
 	"name": "GD AI Bridge",
-	"version": "v0.3.0",
+	"version": "v0.4.0",
 	"developer": "RibomDev",
 	"description": "Lets any AI (via MCP or plain HTTP) read and edit levels in the editor.",
 	"settings": {
+		"wifi": {
+			"type": "bool",
+			"name": "Allow Wi-Fi connection",
+			"description": "Lets an AI on your PC work with the game on this device over your home Wi-Fi, after you pair it with the code shown in the AI panel. The connection isn't encrypted, so don't use it on public Wi-Fi.",
+			"default": false
+		},
 		"port": {
 			"type": "int",
 			"name": "Server port",
-			"description": "Local port of the API server (127.0.0.1 only). Restart the game after changing.",
+			"description": "Port of the API server. Restart the game after changing.",
 			"default": 7312,
 			"min": 1024,
 			"max": 65535

@@ -1,8 +1,13 @@
 // The AI button in the editor and the chat panel it opens, styled like GD's own popups.
 #include "Chat.hpp"
+#include "Wifi.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#ifdef GEODE_IS_ANDROID
+#include <Geode/utils/permission.hpp>
+#include <android/api-level.h>
+#endif
 
 using namespace geode::prelude;
 
@@ -20,6 +25,45 @@ namespace {
         spr->setScale(scale);
         return CCMenuItemSpriteExtra::create(spr, target, cb);
     }
+
+    bool isPhone() {
+#ifdef GEODE_IS_MOBILE
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    // Newer Androids silently drop connections from the Wi-Fi until the user allows them.
+    void askForLocalNetwork() {
+#ifdef GEODE_IS_ANDROID
+        using namespace geode::utils::permission;
+        if (android_get_device_api_level() < 36 || getPermissionStatus(Permission::AccessLocalNetwork)) return;
+        requestPermission(Permission::AccessLocalNetwork, [](bool granted) {
+            if (granted) return;
+            queueInMainThread([] {
+                Notification::create("Allow \"Nearby devices\" for Geode in the phone settings, or your PC can't connect", NotificationIcon::Warning, 5.f)->show();
+            });
+        });
+#endif
+    }
+
+    // What to write to the AI on the PC, with this device's address and the current code.
+    std::string pairingHelp() {
+        if (!wifi::enabled()) {
+            return isPhone() ? "The AI runs on your PC. Tap Connect PC to link it with this phone over Wi-Fi." : "";
+        }
+        auto address = lanAddress();
+        if (address.empty()) return "Connect this device to the same Wi-Fi as your PC.";
+        auto port = Mod::get()->getSettingValue<int64_t>("port");
+        if (port != 7312) address += fmt::format(":{}", port);
+        auto code = wifi::code();
+        return fmt::format(
+            "Write this to your AI on the PC:\nConnect to GD on my phone. Address {}, code {} {}{}",
+            address, code.substr(0, 3), code.substr(3),
+            wifi::hasPaired() ? "\n(Already paired? \"Connect to my phone\" is enough.)" : ""
+        );
+    }
 }
 
 class ChatPopup : public geode::Popup {
@@ -31,7 +75,9 @@ protected:
     int m_shownVersion = -1;
     chat::AiState m_shownState{};
     std::string m_shownProgress;
-    bool m_shownCanUndo = false;
+    std::string m_pairingHelp;
+    float m_helpAge = 0;
+    CCMenuItemSpriteExtra* m_wifiBtn = nullptr;
 
     CCMenu* m_menu = nullptr;
 
@@ -76,23 +122,49 @@ protected:
         m_menu->addChild(send);
 
         m_undoBtn = gdButton("Undo AI changes", "GJ_button_02.png", .7f, this, menu_selector(ChatPopup::onUndoAll));
-        m_undoBtn->setPosition({center.x - 50.f, 22.f});
+        // Linking a PC only makes sense on a phone (or where the setting was turned on by hand).
+        bool showWifi = isPhone() || wifi::enabled();
+        m_undoBtn->setPosition({center.x + (showWifi ? 25.f : -50.f), 22.f});
         m_menu->addChild(m_undoBtn);
 
         auto clear = gdButton("Clear", "GJ_button_04.png", .7f, this, menu_selector(ChatPopup::onClear));
-        clear->setPosition({center.x + 105.f, 22.f});
+        clear->setPosition({center.x + (showWifi ? 150.f : 105.f), 22.f});
         m_menu->addChild(clear);
 
+        if (showWifi) {
+            m_wifiBtn = gdButton("Connect PC", "GJ_button_01.png", .7f, this, menu_selector(ChatPopup::onWifi));
+            m_wifiBtn->setPosition({center.x - 135.f, 22.f});
+            m_menu->addChild(m_wifiBtn);
+        }
+
+        if (wifi::enabled()) askForLocalNetwork();
         this->refresh();
         this->schedule(schedule_selector(ChatPopup::tick), .25f);
         return true;
     }
 
-    void tick(float) { this->refresh(); }
+    void tick(float dt) {
+        // The address and code change rarely; looking them up four times a second isn't needed.
+        m_helpAge += dt;
+        this->refresh();
+    }
+
+    void updatePairingHelp(chat::AiState state) {
+        std::string help;
+        if (state == chat::AiState::Disconnected) {
+            if (!m_pairingHelp.empty() && m_helpAge < 1.f) return;
+            m_helpAge = 0;
+            help = pairingHelp();
+        }
+        if (help == m_pairingHelp) return;
+        m_pairingHelp = help;
+        m_shownVersion = -1; // redraw the list
+    }
 
     void refresh() {
         auto state = chat::aiState();
         bool canUndo = chat::canUndoAll();
+        this->updatePairingHelp(state);
         if (state != m_shownState || chat::progress() != m_shownProgress || m_shownVersion == -1) {
             switch (state) {
                 case chat::AiState::Working:
@@ -104,7 +176,8 @@ protected:
                     m_status->setColor({120, 255, 120});
                     break;
                 default:
-                    m_status->setString("AI not connected - ask your AI app to listen to the GD chat");
+                    m_status->setString(isPhone() || wifi::enabled()
+                        ? "AI not connected" : "AI not connected - write \"GD\" to your AI app");
                     m_status->setColor({255, 120, 120});
             }
             m_status->limitLabelWidth(LIST_WIDTH, .35f, .2f);
@@ -113,7 +186,6 @@ protected:
         m_undoBtn->setOpacity(canUndo ? 255 : 150);
         m_shownState = state;
         m_shownProgress = chat::progress();
-        m_shownCanUndo = canUndo;
 
         if (chat::version() == m_shownVersion) return;
         m_shownVersion = chat::version();
@@ -217,6 +289,7 @@ protected:
                 "The AI connected through MCP reads it and edits the level live."}, width, true));
         }
         for (size_t i = 0; i < history.size(); i++) rows.push_back(this->row(history[i], width, i % 2 == 0));
+        if (!m_pairingHelp.empty()) rows.push_back(this->row({chat::Kind::Info, m_pairingHelp}, width, history.size() % 2 == 0));
 
         float total = 0;
         for (auto r : rows) total += r->getContentSize().height;
@@ -242,6 +315,24 @@ protected:
     }
 
     void onSend(CCObject*) { this->sendInput(); }
+    void onWifi(CCObject*) {
+        if (!wifi::enabled()) {
+            // The setting's listener (main.cpp) restarts the server.
+            Mod::get()->setSettingValue<bool>("wifi", true);
+            askForLocalNetwork();
+            m_helpAge = 1.f;
+            this->refresh();
+            return;
+        }
+        createQuickPopup(
+            "Disconnect PC", "Turn off the Wi-Fi connection and forget all paired PCs? Next time you will need a new code.",
+            "Cancel", "Turn off", [](auto, bool off) {
+                if (!off) return;
+                wifi::forgetAll();
+                Mod::get()->setSettingValue<bool>("wifi", false);
+            }
+        );
+    }
     void onUndoAll(CCObject*) {
         if (!chat::canUndoAll()) {
             Notification::create("Nothing to undo: the AI hasn't changed anything since your last message", NotificationIcon::Info)->show();

@@ -4,49 +4,78 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import * as offline from "./offline.js";
+import * as connection from "./connection.js";
 
-const BASE = process.env.GD_BRIDGE_URL ?? "http://127.0.0.1:7312";
+// Android stops a game that isn't on the screen, so a phone goes silent whenever it locks or the user
+// opens another app. Give it a moment to come back. Most AI apps give up on a tool after 60 s.
+const PHONE_PATIENCE_MS = 40_000;
+const NOT_CONNECTED = new Set(["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT"]);
 
-// Live: talk to the mod. If the game is closed, edit the save file instead (offline mode).
+// Retries only while no connection was made: a request that was sent may already have changed the level.
+async function fetchPatiently(url, options) {
+  const deadline = Date.now() + (connection.isPhone() ? PHONE_PATIENCE_MS : 0);
+  while (true) {
+    try {
+      return await fetch(url, options);
+    } catch (e) {
+      const notSent = NOT_CONNECTED.has(e.cause?.code);
+      if (!notSent) throw Object.assign(e, { maybeApplied: options.method !== "GET" });
+      if (Date.now() >= deadline) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+}
+
+async function send(method, path, body) {
+  const res = await fetchPatiently(connection.baseUrl() + path, {
+    method,
+    headers: { ...connection.authHeaders(), ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error ?? `HTTP ${res.status}`), { answered: true });
+  return data;
+}
+
+const PHONE_SILENT =
+  "The phone doesn't answer: it is probably locked or shows another app, and Android stops the game then. Ask the user to open " +
+  "Geometry Dash with the level again, then try again. If its address changed, ask for the new one (AI button in the editor) " +
+  "and call gd_connect_phone; to work on this PC instead, call gd_connect_pc.";
+
+function phoneError(e) {
+  const unsure = "The phone went silent during this request, so the change may or may not have been made. Check with gd_map or gd_status before repeating it. ";
+  return Object.assign(new Error((e.maybeApplied ? unsure : "") + PHONE_SILENT), { phoneSilent: true });
+}
+
+// Live: talk to the mod. If the game is closed, edit the save file instead (offline mode, PC only).
 async function call(method, path, body) {
-  let res;
   try {
-    res = await fetch(BASE + path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
+    return await send(method, path, body);
+  } catch (e) {
+    if (e.answered) throw e;
+    if (connection.isPhone()) throw phoneError(e);
     if (offline.isGameRunning()) {
-      throw new Error(`Geometry Dash is running but the mod doesn't answer at ${BASE}. Is GD AI Bridge installed and enabled?`);
+      throw new Error(`Geometry Dash is running but the mod doesn't answer at ${connection.baseUrl()}. Is GD AI Bridge installed and enabled?`);
     }
     return offline.request(method, path, body ?? {});
   }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-  return data;
 }
 
 // Features that need the running game (chat, screenshot): no offline fallback.
 async function callLive(method, path, body) {
-  let res;
   try {
-    res = await fetch(BASE + path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
+    return await send(method, path, body);
+  } catch (e) {
+    if (e.answered) throw e;
+    if (connection.isPhone()) throw phoneError(e);
     throw new Error("Geometry Dash isn't running (or the GD AI Bridge mod isn't installed). This needs the game open in the editor.");
   }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-  return data;
 }
 
 // Level management only makes sense offline; live, the open level is whatever the editor shows.
 async function callOffline(method, path, body) {
-  const live = await fetch(BASE + "/status").then(() => true, () => false);
+  if (connection.isPhone()) throw new Error("Not possible on a phone: open or create the level in the game yourself.");
+  const live = await fetch(connection.baseUrl() + "/status").then(() => true, () => false);
   if (live) throw new Error("The game is running. Open the level in the editor yourself, or close the game to manage levels offline.");
   if (offline.isGameRunning()) throw new Error("Geometry Dash is running. Close it completely to manage levels offline.");
   return offline.request(method, path, body ?? {});
@@ -59,7 +88,16 @@ function query(params) {
 
 const result = (data) => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
 
-const server = new McpServer({ name: "gd-ai-bridge", version: "0.3.0" });
+// Sent to the AI when it connects, so users don't have to know any special phrase.
+const INSTRUCTIONS =
+  "Tools for building Geometry Dash levels in the user's editor. The user can also write to you from an AI chat inside the game. " +
+  "When the user says they want to work in Geometry Dash / GD (e.g. 'GD', 'let's work in GD', 'listen to the GD chat'), call " +
+  "gd_wait_message and keep listening as its description explains. When the user gives you a GD task here instead, do it, answer " +
+  "here, then also call gd_wait_message so they can go on from the game - unless they said not to listen. " +
+  "When the user wants to work on a phone or gives an address and a code, call gd_connect_phone; if the address or code is " +
+  "missing, ask for them: they are shown in the game after tapping the AI button in the editor.";
+
+const server = new McpServer({ name: "gd-ai-bridge", version: "0.4.0" }, { instructions: INSTRUCTIONS });
 
 function tool(name, description, inputSchema, run) {
   server.registerTool(name, { description, inputSchema }, async (args) => {
@@ -111,7 +149,7 @@ tool(
   "Check the connection: live (editor open: level name, object count, playtest state) or offline (game closed: " +
     "editing the save file directly; playtests and selection need the game).",
   {},
-  () => call("GET", "/status"),
+  async () => ({ device: connection.isPhone() ? "phone" : "pc", ...(await call("GET", "/status")) }),
 );
 
 tool(
@@ -314,17 +352,65 @@ tool(
   (a) => call("POST", "/playtest", a),
 );
 
+// Every wait costs the user one AI step, so wait long where the AI app is known to allow it
+// (most give up on a tool after 60 s), and stop after a quiet quarter of an hour.
+const QUIET_LIMIT_MS = 15 * 60 * 1000;
+let quietSince = null;
+const defaultWait = () => (server.server.getClientVersion()?.name === "claude-code" ? 280 : 50);
+
 tool(
   "gd_wait_message",
   "Listen to the AI chat inside the Geometry Dash editor (the AI button). Waits until the user writes a message " +
     "there and returns it, with the level name and a few earlier messages. If nothing comes within the timeout it " +
-    "returns message: null - then simply call it again. Workflow when the user asks you to listen to the GD chat: " +
-    "call this, do what the message asks with the other gd_ tools (send short progress with gd_chat_reply final=false " +
-    "on longer jobs), answer with gd_chat_reply, then call gd_wait_message again. Keep looping until the user tells " +
-    "you to stop in the GD chat or here.",
-  { timeout: z.number().optional().describe("Seconds to wait, default 50 (max 300)") },
-  (a) => callLive("GET", "/chat/wait" + query({ timeout: a.timeout ?? 50 })),
+    "returns message: null with a note that says whether to call it again. Workflow: call this, do what the message " +
+    "asks with the other gd_ tools (send short progress with gd_chat_reply final=false on longer jobs), answer with " +
+    "gd_chat_reply, then call gd_wait_message again. Keep looping until the user tells you to stop in the GD chat or here, " +
+    "or the note says to stop.",
+  { timeout: z.number().optional().describe("Seconds to wait (max 300). Leave it out unless waiting fails") },
+  async (a) => {
+    const started = Date.now();
+    let data;
+    try {
+      data = await callLive("GET", "/chat/wait" + query({ timeout: a.timeout ?? defaultWait() }));
+    } catch (e) {
+      if (!e.phoneSilent) throw e;
+      // Not a reason to stop: once the game is on the screen again, the conversation just goes on.
+      data = { message: null, note: "The phone is locked or shows another app. Call gd_wait_message again to keep waiting for it." };
+    }
+    if (data.message !== null) {
+      quietSince = null;
+      return data;
+    }
+    quietSince ??= started;
+    if (Date.now() - quietSince < QUIET_LIMIT_MS) return data;
+    quietSince = null;
+    return {
+      message: null,
+      note: "Nothing for 15 minutes. Stop listening now to save the user's usage, and tell them here to write 'GD' when they want to go on.",
+    };
+  },
 );
+
+tool(
+  "gd_connect_phone",
+  "Work with Geometry Dash on the user's Android phone instead of this PC, over the home Wi-Fi. Needs the address and the " +
+    "6-digit code shown in the game on the phone (editor > AI button; 'Allow Wi-Fi connection' must be on in the mod settings). " +
+    "If you don't have them, ask the user, never guess. The phone is remembered: next time call it without a code, or with only " +
+    "a new address. After it connects, tell the user, then call gd_wait_message right away so they can write from the phone.",
+  {
+    address: z.string().optional().describe("As shown in the game, e.g. 192.168.1.23"),
+    code: z.string().optional().describe("As shown in the game, e.g. 482 913"),
+  },
+  async (a) => {
+    const status = await connection.connectPhone(a.address, a.code);
+    return { connected: "phone", ...status, next: "Tell the user it's connected, then call gd_wait_message." };
+  },
+);
+
+tool("gd_connect_pc", "Go back to Geometry Dash on this PC after gd_connect_phone.", {}, async () => {
+  connection.usePc();
+  return { connected: "pc" };
+});
 
 tool(
   "gd_chat_reply",
