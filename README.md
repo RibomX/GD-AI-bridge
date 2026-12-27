@@ -267,7 +267,23 @@ Add the server if it isn't there. Make a backup of the file first and don't chan
 Then tell me to restart the app.
 ```
 
-**Or change the line yourself:**
+**Your AI can't edit files (a normal chat)? Copy the file to it and back:**
+
+1. Open the config file ([step 2](#2-connect-your-ai) says where it is) and save a copy of it somewhere, just in case.
+2. Copy everything in it, paste it into the chat and add this message:
+
+   ```text
+   This is my MCP config file. Set the "geometry-dash" server to
+   "command": "cmd", "args": ["/c", "npx", "-y", "https://github.com/RibomX/GD-AI-bridge/releases/download/v0.4.0/gd-ai-bridge-mcp-0.4.0.tgz"]
+   Add the server if it isn't there. Don't change anything else.
+   Send me back the whole file, so I can paste it in.
+   ```
+
+3. Replace everything in the config file with what the AI sent, save, and fully restart the app.
+
+> **Look for passwords first.** Other servers in the file may contain API keys or tokens (often under `"env"`). Replace them with `XXX` before you paste the file into a chat, and put them back afterwards.
+
+**Or change just the line yourself:**
 
 **AI apps (Claude Desktop, Cursor, ...)** – in the config file from [step 2](#2-connect-your-ai), replace the `"args"` line of `"geometry-dash"` with this one, save, and fully restart the app:
 
