@@ -15,6 +15,8 @@
 >
 > iPhone isn't supported.
 >
+> **Phone users, until about December 30:** you have to [change one line](#phone-users-one-extra-step-until-december-30) in your AI's config, because the new adapter isn't on npm yet. PC users don't change anything.
+>
 > **[Download v0.4.0](https://github.com/RibomX/GD-AI-bridge/releases/tag/v0.4.0)** · [Install on Android](#install-on-android) · [How to update](#updating-from-an-older-version)
 
 A Geode mod that lets **any AI** read and edit levels in the Geometry Dash editor.
@@ -29,6 +31,8 @@ Supports Geometry Dash 2.2091 on Windows and Android, Geode 6.0.0+.
 - **AI playtests on the phone** – the AI plays the level in the game on your phone to check that it can be beaten
 - **Easier listening** – just write *"GD"* to your AI and it starts listening to the in-game chat. It also goes on listening after a task you gave it in the AI app.
 - **Saves your usage** – after 15 quiet minutes the AI stops listening. Write *"GD"* again to go on.
+
+*Easier listening* and *Saves your usage* are part of the AI adapter 0.4.0, which comes to npm around December 30.
 
 ## What's new in v0.3.0
 
@@ -223,7 +227,7 @@ Playtests need the game, so offline the AI can build but not test.
 
 You need the full Geometry Dash from Google Play (not Lite), version 2.2091, and a **PC on the same Wi-Fi** where your AI app runs.
 
-**On the PC:** do [step 2](#2-connect-your-ai). The mod itself doesn't have to be installed there.
+**On the PC:** do [step 2](#2-connect-your-ai), and until about December 30 also the [extra step](#phone-users-one-extra-step-until-december-30) below. The mod itself doesn't have to be installed there.
 
 **On the phone:**
 
@@ -240,7 +244,28 @@ You need the full Geometry Dash from Google Play (not Lite), version 2.2091, and
 
 Next time *"connect to my phone"* is enough. To work on the PC again, say *"connect to GD on this PC"*.
 
-**Good to know**
+### Phone users: one extra step until December 30
+
+Until about **December 30**, the new AI adapter (0.4.0) isn't on npm yet, so the AI doesn't get it automatically. To use your phone before that, change one line on your PC:
+
+**AI apps (Claude Desktop, Cursor, ...)** – in the config file from [step 2](#2-connect-your-ai), replace the `"args"` line of `"geometry-dash"` with this one, save, and fully restart the app:
+
+```json
+"args": ["/c", "npx", "-y", "https://github.com/RibomX/GD-AI-bridge/releases/download/v0.4.0/gd-ai-bridge-mcp-0.4.0.tgz"]
+```
+
+**Claude Code** – run these two commands, then restart it:
+
+```bash
+claude mcp remove -s user geometry-dash
+claude mcp add -s user geometry-dash -- cmd /c npx -y https://github.com/RibomX/GD-AI-bridge/releases/download/v0.4.0/gd-ai-bridge-mcp-0.4.0.tgz
+```
+
+**After December 30, change it back** to `"args": ["/c", "npx", "-y", "gd-ai-bridge-mcp"]`. Otherwise your AI stays on 0.4.0 and gets no more updates. This page will say when npm is ready.
+
+Only building on PC? Don't change anything, everything works as before.
+
+### Good to know
 
 - **The AI app on the PC must stay open**, and so must its conversation. Otherwise the panel says *AI not connected*.
 - **Keep a level open in the editor, with the game on the screen.** The AI can't work from the menu, and Android stops the game when the phone locks or you open another app; the AI waits and goes on when you come back. Set a longer screen timeout for bigger jobs.
@@ -257,7 +282,7 @@ Next time *"connect to my phone"* is enough. To work on the PC again, say *"conn
 | "Not in the level editor" | Open a level in the editor, or close the game completely to work offline. |
 | A level made offline doesn't show up | Start the game only after the AI is done. Your previous save file is in the backups next to it. |
 | The PC can't connect to the phone | Both must be on the same Wi-Fi and the game open on the phone's screen. In the phone settings, open *Apps → Geode → Permissions* and allow *Nearby devices*. A VPN or ad blocker on the phone can block it too. |
-| The AI says it can't connect to phones | It still runs an old adapter: restart the AI app. |
+| The AI says it can't connect to phones | It still runs an old adapter. Until about December 30 do the [extra step](#phone-users-one-extra-step-until-december-30); later just restart the AI app. |
 | Port 7312 is taken | Change the port in the mod settings, restart the game, and set `GD_BRIDGE_URL` (e.g. `http://127.0.0.1:7400`) in the MCP config's `env`. |
 
 ---
